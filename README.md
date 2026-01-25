@@ -41,6 +41,11 @@ work by NUMA node.
 
 ![Core-to-core latency on the benchmark system (ns)](latency.png)
 
+The image is a core-to-core latency matrix (ns) and serves as a visualization of why "where code runs" matters. If a
+workload allocates memory on one NUMA node but frequently runs on cores that are remote to that node, every cache miss
+and every cache-line transfer becomes more expensive. Being able to choose which NUMA node owns a piece of work (and
+keeping its hot data local to that node) is often the difference between "fine" and "mysteriously slow".
+
 Non-goals / constraints (by design):
 
 - No dedicated per-CPU work-stealing deques; worker CPUs pull from the node's queues (one short queue per CPU plus a
@@ -69,21 +74,16 @@ Some practical notes from my testing/experience:
 - These numbers were measured on bare-metal hardware: a dual AMD EPYC 9375F system.
 - Linux `kernel.numa_balancing` did not produce a meaningful difference for these benchmarks.
 
-### NUMA-aware (threads pinned to logical CPUs)
+`ThreadPool` is shown as a single baseline by averaging the two ThreadPool runs (with NUMA vs. without NUMA),
+because the ThreadPool itself is not NUMA-aware in this benchmark harness.
 
-| Benchmark | .NET ThreadPool (avg) | NumaScheduler (avg) | Speedup |
-|---|---:|---:|---:|
-| Work (8 workers / 8 CPUs) | 9625.9 ms | 1540.4 ms | 6.25x |
-| Timers (262,144 timers, 8 CPUs) | 9053.1 ms | 3185.4 ms | 2.84x |
-| Memory pool (800,000,000 ops, 8 workers) | 426.9 ms | 448.0 ms | 0.95x |
+| Benchmark (avg wall time) | ThreadPool | NS (w/o NUMA) | ± | NS (w/ NUMA) | ± |
+|---|---:|---:|---:|---:|---:|
+| Tasks (4,194,304 leaf) | 9941.4 ms | 3507.0 ms | +2.83x | 1540.4 ms | +2.28x |
+| Timers (262,144 x 16) | 8449.8 ms | 7455.7 ms | +1.13x | 3185.4 ms | +2.34x |
+| Pool (800,000,000 x rent/return 64 KiB) | 426.5 ms | 451.2 ms | -1.06x | 448.0 ms | +1.01x |
 
-### Ignoring NUMA (single virtual node)
-
-| Benchmark | .NET ThreadPool (avg) | NumaScheduler (avg) | Speedup |
-|---|---:|---:|---:|
-| Work (8 workers / 8 CPUs) | 10256.9 ms | 3507.0 ms | 2.92x |
-| Timers (262,144 timers, 8 CPUs) | 7846.4 ms | 7455.7 ms | 1.05x |
-| Memory pool (800,000,000 ops, 8 workers) | 426.0 ms | 451.2 ms | 0.94x |
+± columns: first is ThreadPool -> NS (w/o NUMA); second is NS (w/o NUMA) -> NS (w/ NUMA) (negative means slower).
 
 Why this scheduler *can* be more efficient (depending on the workload and configuration):
 
