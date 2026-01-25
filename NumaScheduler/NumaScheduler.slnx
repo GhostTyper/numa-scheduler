@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Benchmark/Benchmark.csproj" />
+  <Project Path="NumaScheduler/NumaScheduler.csproj" />
+  <Project Path="Tests/Tests.csproj" Id="dc799c7c-58c8-4bb1-81a3-938f642b24bf" />
+</Solution>
